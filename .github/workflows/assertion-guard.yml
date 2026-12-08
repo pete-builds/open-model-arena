@@ -1,0 +1,36 @@
+# assertion-guard: goes red when a PR weakens its tests (a test the runner collected before
+# and not after, a loosened assertion, an added skip, a lowered coverage floor). Shared
+# check from pete-builds/fleet-workflows, pinned by full commit SHA. There is no override:
+# a red guard is read by the reviewer, who merges past it only with a written reason.
+name: assertion-guard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The PR head, not GitHub's synthetic merge: collect-setup then installs the
+      # dependencies of a revision the guard actually compares.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: pete-builds/fleet-workflows/assertion-guard@6ca676b50b13765d3cbb89adb456894b0bea8821 # v1.3.0
+        # The same values CI's test step sets, so collection imports what CI imports.
+        env:
+          ARENA_PASSPHRASE: test-passphrase
+          AUTH_TOKEN_SECRET: test-secret-key
+        with:
+          # Installed the way CI installs it. `python -m pytest` puts each worktree first
+          # on sys.path, so its own modules are the ones collected.
+          collect-setup: pip install -r requirements.txt
+          collect-command: cp models.yaml.example models.yaml && python -m pytest --collect-only -q -p no:cacheprovider tests/
